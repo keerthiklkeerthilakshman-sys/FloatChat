@@ -1,0 +1,10 @@
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+*.pyc
+data/*.sqlite*
+data/downloads/
+output/
+.playwright-cli/
+node_modules/

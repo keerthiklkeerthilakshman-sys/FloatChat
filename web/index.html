@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Explore Argo ocean observations. Discover a float on the map and upload its data into a temporary conversation.">
+  <title>FloatChat · Ask the ocean</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/styles.css">
+  <script defer src="/vendor/echarts.min.js"></script><script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="FloatChat home"><span class="brand-wave">∿</span> FloatChat<span class="brand-dot">.</span></a>
+    <nav aria-label="Workspace tools"><button id="new-chat">＋ New chat</button><button id="anomaly-button">Find anomalies</button><button id="data-button">About the data</button><button id="settings-button">Groq settings <span id="ai-dot" class="status-dot"></span></button></nav>
+  </header>
+  <main id="main">
+    <section class="welcome" id="welcome">
+      <div><p class="eyebrow">A LITTLE CURIOSITY. AN ENTIRE OCEAN.</p><h1>Ask the ocean.<br><em>Follow the floats.</em></h1><p class="intro">Explore real ocean observations,<br>one conversation at a time.</p></div>
+      <img class="float-illustration" src="/float.svg" alt="A friendly illustrated Argo float with an orange antenna" width="240" height="300">
+    </section>
+    <div class="source-tabs" role="group" aria-label="Choose your data workspace">
+      <button class="source-option active" id="permanent-source" aria-pressed="true"><span class="source-number">01</span><span><strong>Permanent collection</strong><small id="collection-count">Loading observations…</small></span></button>
+      <button class="source-option" id="upload-source" aria-pressed="false"><span class="source-number">02</span><span><strong>Temporary workspace</strong><small id="upload-name">Find a float. Upload its data.</small></span></button>
+    </div>
+    <div class="source-banner" id="source-banner"><span class="badge" id="source-badge">PERMANENT</span><span id="source-description">Questions use only the permanent Argo collection.</span></div>
+    <section class="global-latest-card" aria-labelledby="global-latest-title">
+      <div class="global-latest-head"><div><p class="eyebrow">LIVE CATALOGUE · GLOBAL OCEAN</p><h2 id="global-latest-title">Latest available Argo observation</h2><p>Fetches the newest usable global profile and shows measured temperature and pressure at each matching depth level.</p></div><button class="primary-button" id="global-latest-refresh" type="button">↻ Refresh global data</button></div>
+      <div id="global-latest-status" class="global-latest-status" role="status">Ready to check the latest global Argo profile.</div>
+      <div id="global-latest-output" class="global-latest-output"><p class="lab-placeholder">Select “Refresh global data” to retrieve the newest available profile.</p></div>
+      <p class="global-latest-note">Not a live sensor feed: Argo profiles are transmitted after floats surface. The timestamp shown is the observation time, not the time this page was refreshed.</p>
+    </section>
+    <section id="discovery-panel" class="discovery-panel" aria-labelledby="discovery-title" hidden>
+      <div class="section-heading"><div><p class="eyebrow">DISCOVER · SELECT · UPLOAD</p><h2 id="discovery-title">Where shall we explore?</h2><p>Click the ocean to choose an area, then find floats observed there.</p></div><span class="small-note">Dates are in UTC.<br>Locations are recorded observations.</span></div>
+      <form id="region-form" class="region-form">
+        <label>Latitude <input id="search-latitude" aria-label="Search latitude" type="number" min="-90" max="90" step="any" value="3" required></label>
+        <label>Longitude <input id="search-longitude" aria-label="Search longitude" type="number" min="-180" max="180" step="any" value="90" required></label>
+        <label>Within <select id="search-radius"><option value="100">100 km</option><option value="250" selected>250 km</option><option value="500">500 km</option><option value="1000">1,000 km</option></select></label>
+        <label>From <input id="search-start" type="date" min="1997-01-01" required></label>
+        <label>To <input id="search-end" type="date" min="1997-01-01" required></label>
+        <button id="search-button" class="primary-button" type="submit">Find floats</button>
+      </form>
+      <div id="discovery-map" class="discovery-map" role="img" aria-label="Interactive world map. Click to select a search area, or enter latitude and longitude above."></div>
+      <div class="map-caption"><span id="region-caption">Search within 250 km of 3.00° N, 90.00° E.</span><button id="reset-map" class="text-button">Reset map view</button></div>
+      <p id="discovery-status" class="discovery-status" role="status">Choose an area and dates. FloatChat searches the public Argo catalogue.</p>
+      <div class="discovery-results"><div id="float-results" class="float-results" aria-label="Matching floats"></div>
+        <section id="selected-float" class="selected-float" aria-labelledby="selected-title" hidden>
+          <div class="selection-heading"><h3 id="selected-title">Selected float</h3><button id="clear-selection" class="text-button">Clear</button></div>
+          <p id="selected-observation"></p><p id="selected-region-dates" class="small-note"></p>
+          <label for="file-scope">File to prepare</label><select id="file-scope"><option value="float">Full float history</option><option value="profile">Latest matching profile file</option></select>
+          <p id="file-scope-note" class="small-note">Full history can include other regions and dates.</p>
+          <p id="prepare-status" role="status"></p><div id="prepared-details"></div>
+          <div class="selection-actions"><button id="upload-button" class="primary-button" disabled>Upload</button><button id="retry-download" class="text-button" hidden>Retry download</button></div>
+          <p class="small-note">Upload opens this file in memory for this session. It never enters the permanent collection.</p>
+        </section>
+      </div>
+    </section>
+    <section class="upload-detail" id="upload-detail" hidden><div><strong id="active-filename"></strong><p id="upload-size"></p></div><button id="remove-upload" class="text-button">Remove file</button></section>
+    <section id="collection-panel" class="overview-card" aria-labelledby="map-title">
+      <div class="map-heading"><div><p class="eyebrow">THE WATER IN THIS WORKSPACE</p><h2 id="map-title">Your collection, on the map</h2></div><span class="map-key"><i></i> Profile location</span></div>
+      <div id="overview-map" class="overview-map" role="img" aria-label="Map of profile locations in the selected data source"></div>
+      <div class="map-caption"><span id="map-caption">Loading observations…</span><span>Scroll to zoom · drag to explore</span></div>
+      <div class="stats-strip"><div><strong id="stat-observations">—</strong><span>Measurements</span></div><div><strong id="stat-profiles">—</strong><span>Profiles</span></div><div><strong id="stat-floats">—</strong><span>Floats</span></div><div><strong id="stat-coverage">—</strong><span>Date coverage</span></div></div>
+    </section>
+    <section class="innovation-lab" id="innovation-lab" aria-labelledby="innovation-title">
+      <div class="lab-heading"><div><p class="eyebrow">FLOATCHAT · OCEAN INTELLIGENCE LAB</p><h2 id="innovation-title">Go beyond the average.</h2><p>Five scientific tools powered by the Argo observations in your selected workspace.</p></div><span class="lab-chip">5 research tools</span></div>
+      <div class="lab-grid">
+        <article class="lab-card latest-card"><div class="lab-icon">◷</div><p class="lab-kicker">01 · OBSERVATION INTELLIGENCE</p><h3>Latest Observation</h3><p>Retrieve the newest quality-controlled measurement available in this dataset.</p><button class="primary-button" id="latest-run">Find latest reading</button><div class="lab-output" id="latest-output" aria-live="polite"><span class="lab-placeholder">Your latest observation will appear here.</span></div></article>
+        <article class="lab-card"><div class="lab-icon">⌁</div><p class="lab-kicker">02 · EARLY-WARNING ASSISTANT</p><h3>Ocean Anomalies</h3><p>Flag unusual temperature or salinity readings for scientific review.</p><div class="lab-controls"><label>Variable<select id="lab-anomaly-variable"><option value="temperature_c">Temperature</option><option value="salinity_psu">Salinity</option></select></label><label>Method<select id="lab-anomaly-method"><option value="peers">Compare similar profiles</option><option value="spikes">Find profile spikes</option></select></label></div><button class="primary-button" id="lab-anomaly-run">Run anomaly scan</button><div class="lab-output" id="lab-anomaly-output"><span class="lab-placeholder">Potential anomalies will be listed here.</span></div></article>
+        <article class="lab-card"><div class="lab-icon">⇄</div><p class="lab-kicker">03 · MULTI-FLOAT ANALYSIS</p><h3>Compare Floats</h3><p>Compare profiles and summary statistics across two or more float IDs.</p><label>Float IDs <input id="compare-ids" placeholder="e.g. 5900001, 5900002" autocomplete="off"></label><button class="primary-button" id="compare-run">Compare selected floats</button><div class="lab-output" id="compare-output"><span class="lab-placeholder">Comparison results will appear here.</span></div></article>
+        <article class="lab-card"><div class="lab-icon">⇵</div><p class="lab-kicker">04 · VERTICAL PROFILE</p><h3>Ocean Depth Explorer</h3><p>Explore how temperature or salinity changes across pressure levels.</p><div class="lab-controls"><label>Variable<select id="depth-variable"><option value="temperature_c">Temperature (°C)</option><option value="salinity_psu">Salinity (PSU)</option></select></label><label>Float ID (optional)<input id="depth-float" placeholder="All floats" autocomplete="off"></label></div><button class="primary-button" id="depth-run">Explore profile</button><div class="lab-chart" id="depth-chart" aria-label="Ocean vertical profile chart"></div><p class="lab-footnote" id="depth-note">Pressure is shown in dbar, not metres.</p></article>
+        <article class="lab-card report-card"><div class="lab-icon">▤</div><p class="lab-kicker">05 · AI-READY SCIENTIFIC OUTPUT</p><h3>Scientific Report Generator</h3><p>Generate a structured report with data coverage, summary statistics, latest observation and scientific limitations.</p><button class="primary-button" id="report-run">Generate report</button><div class="lab-output" id="report-output"><span class="lab-placeholder">Your report preview will appear here.</span></div></article>
+      </div>
+      <p class="lab-disclaimer">Scientific integrity: “latest” means the newest record in the selected dataset, not a live ocean sensor reading. Anomaly flags are screening results, not proof of an ocean event. Pressure is reported in dbar.</p>
+    </section>
+    <section id="suggestion-section"><div class="suggestion-heading"><h2>A few places to start</h2><span>Questions use the workspace above.</span></div><div id="suggestions" class="suggestions"></div></section>
+    <div id="notice" class="notice" role="status" hidden></div>
+    <section id="messages" class="messages" aria-label="Conversation" aria-live="polite"></section>
+  </main>
+  <div class="composer-wrap"><form id="chat-form" class="composer"><label class="sr-only" for="question">Ask about the selected ocean data</label><span class="composer-mark">∿</span><textarea id="question" rows="1" maxlength="2000" placeholder="Ask something about the ocean…"></textarea><button type="submit" id="send-button" aria-label="Send question">↑</button></form><div class="composer-footer"><span id="composer-source">Permanent collection</span><span id="engine-status">Connecting…</span><button id="examples-button" class="text-button">Example questions</button></div></div>
+  <dialog id="settings-dialog"><form id="settings-form"><div class="dialog-heading"><h2>Connect to Groq</h2><button type="button" class="close-dialog icon-button" aria-label="Close settings">×</button></div><p>Use Groq to turn your questions into SQL and explain the results in plain English.</p><label for="api-key">Groq API key</label><input id="api-key" type="password" autocomplete="off" placeholder="gsk_…"><small>The key stays in this server session’s memory. It is never saved in your browser or the database. A server key can also be set in .env.</small><label for="model">Model</label><input id="model" value="openai/gpt-oss-120b" required><div class="privacy-note"><strong>What goes to Groq?</strong><p>Your question, schema, data coverage, recent questions from this source, and up to 30 query-result rows for the explanation. The original .nc file is not sent to Groq.</p></div><p id="settings-status" role="status"></p><div class="dialog-actions"><a href="https://console.groq.com/keys" target="_blank" rel="noreferrer">Get a Groq key ↗</a><button class="primary-button" type="submit">Save connection</button></div></form></dialog>
+  <dialog id="anomaly-dialog" aria-labelledby="anomaly-title">
+    <form id="anomaly-form">
+      <div class="dialog-heading"><h2 id="anomaly-title">Find unusual readings</h2><button type="button" class="close-dialog icon-button" aria-label="Close anomaly settings">×</button></div>
+      <p id="anomaly-source-label"></p>
+      <div class="anomaly-fields">
+        <div><label for="anomaly-variable">Measurement</label><select id="anomaly-variable"><option value="temperature_c">Temperature (°C)</option><option value="salinity_psu">Salinity (PSU)</option></select></div>
+        <div><label for="anomaly-threshold">Sensitivity</label><select id="anomaly-threshold"><option value="2.5">Higher · score &gt; 2.5</option><option value="3.5" selected>Standard · score &gt; 3.5</option><option value="5">Lower · score &gt; 5</option></select></div>
+      </div>
+      <label for="anomaly-method">Comparison method</label><select id="anomaly-method"><option value="peers">Compare similar profiles</option><option value="spikes">Find spikes within each profile</option></select>
+      <small id="anomaly-method-hint">Compares profile means within the same float, calendar month, 5° region, 50 dbar band and processing mode. Needs at least 8 matching profiles.</small>
+      <label for="anomaly-float">Float ID (optional)</label><input id="anomaly-float" maxlength="32" placeholder="All floats in this source" autocomplete="off">
+      <div class="anomaly-fields">
+        <div><label for="anomaly-min-pressure">Minimum pressure (dbar)</label><input id="anomaly-min-pressure" type="number" min="0" max="12000" value="0" step="any" required></div>
+        <div><label for="anomaly-max-pressure">Maximum pressure (dbar)</label><input id="anomaly-max-pressure" type="number" min="0" max="12000" value="12000" step="any" required></div>
+      </div>
+      <div class="privacy-note"><strong>Potential anomalies, for review</strong><p>This local check uses only the selected source. Natural ocean variation can also be flagged. It does not change measurements or ARGO quality flags, and does not need an AI key.</p></div>
+      <p id="anomaly-form-error" role="alert"></p>
+      <div class="dialog-actions"><span class="anomaly-local-note">Processed locally</span><button class="primary-button" type="submit">Run anomaly check</button></div>
+    </form>
+  </dialog>
+  <dialog id="data-dialog"><div class="dialog-heading"><h2>Behind the observations</h2><button type="button" class="close-dialog icon-button" aria-label="Close data information">×</button></div><div id="data-info"></div></dialog>
+</body>
+</html>
